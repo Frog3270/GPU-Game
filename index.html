@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SILICON LAB // Virtual GPU</title>
   <link rel="stylesheet" href="style.css" />
   <script src="script.js" defer></script>
@@ -17,9 +17,16 @@
   <div class="top-stats">
     <div class="stat-pill"><span>BALANCE:</span><strong id="uiCredits">0.00 CR</strong></div>
     <div class="stat-pill"><span>BLOCKS:</span><strong id="uiBlocks">0</strong></div>
-    <button id="btnReset" class="btn-reset">RESET</button>
+    <div class="header-actions">
+      <button id="btnFullscreen" class="btn-header">FULLSCREEN</button>
+      <button id="btnReset" class="btn-header">RESET</button>
+    </div>
   </div>
 </header>
+
+<div class="portrait-banner">
+  ↻ Поверните телефон горизонтально или нажмите <strong>FULLSCREEN</strong> для альбомного режима
+</div>
 
 <main class="layout">
   <!-- LEFT COLUMN: TOP-LEFT SPECS MINI-WINDOW + CHIP SCHEMATIC -->

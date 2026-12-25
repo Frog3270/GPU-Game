@@ -187,7 +187,6 @@
     const nodeFactor = Math.pow(0.90, nodeIdx);
     const coolingCoeff = 0.55 * Math.pow(1.14, state.levels.cooling);
 
-    // Thermal throttling starts above 90°C, drops performance down to 25%
     let throttle = 1.0;
     if (state.temp > 90) {
       throttle = Math.max(0.25, 1.0 - (state.temp - 90) * 0.05);
@@ -195,24 +194,19 @@
 
     const shaderBoost = 1 + shaders * 0.11;
     const effectiveHz = baseHz * cores * shaderBoost * state.overclock * throttle;
-
-    // Voltage scales down with lithography and up with Overclock
     const voltage = NODES_VOLT[nodeIdx] * Math.pow(state.overclock, 0.72);
 
-    // Power (W): base 18W on 1000nm @ 100% OC -> ~59°C; 160% OC -> ~98°C throttle!
     const rawPower = 18.0
       * Math.pow(1.055, state.levels.clock)
       * (0.65 + 0.35 * cores + 0.22 * shaders)
       * Math.pow(state.overclock, 2.25)
       * nodeFactor;
 
-    // Even when throttled, high voltage keeps leakage heat high (~70% base + 30% dynamic)
     const watts = rawPower * (0.70 + 0.30 * throttle);
 
-    // Memory & Architectural specs
     const busWidth = BUS_WIDTHS[state.levels.vram];
     const memClock = (180 * Math.pow(1.09, state.levels.vram) + baseHz * 0.25) * state.overclock * throttle;
-    const bandwidthBytes = memClock * (busWidth / 8); // Bytes/s
+    const bandwidthBytes = memClock * (busWidth / 8);
     const rops = cores;
     const tmus = cores + shaders * 2;
     const fillrate = effectiveHz * (1 + shaders * 0.25);
@@ -282,9 +276,9 @@
       const pxIdx = (h >>> 0) % vram.length;
       if ((h & 0x0F) === 0) {
         foundShares++;
-        vram[pxIdx] = packColor(212, 155, 75); // Warm Amber share hit
+        vram[pxIdx] = packColor(212, 155, 75);
       } else if ((i & 3) === 0) {
-        vram[pxIdx] = packColor(42, 74, 52);   // Calm PCB phosphor pulse
+        vram[pxIdx] = packColor(42, 74, 52);
       }
     }
 
@@ -413,6 +407,7 @@
     btnCompute: document.getElementById('btnModeCompute'),
     btnRender: document.getElementById('btnModeRender'),
     ocSlider: document.getElementById('ocSlider'),
+    btnFullscreen: document.getElementById('btnFullscreen'),
     btnReset: document.getElementById('btnReset')
   };
 
@@ -509,7 +504,6 @@
     el.credits.textContent = `${state.credits.toFixed(2)} CR`;
     el.blocks.textContent = state.blocks;
 
-    // Top-Left Expanded GPU-Z Window
     el.uiArchName.textContent = `GPU-Z // SL-${specs.nodeNm}${specs.shaders > 0 ? 'X' : ''}`;
     el.specTemp.textContent = `${state.temp.toFixed(1)} °C`;
     el.specTemp.className = 'spec-val ' + (state.temp > 90 ? 'danger-text' : state.temp > 82 ? 'warn-text' : '');
@@ -577,6 +571,49 @@
     }
   }
 
+  // === FULLSCREEN & LANDSCAPE LOCK ===
+  function getFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function updateFullscreenButton() {
+    const active = Boolean(getFullscreenElement());
+    el.btnFullscreen.textContent = active ? 'EXIT FS' : 'FULLSCREEN';
+    el.btnFullscreen.classList.toggle('active', active);
+  }
+
+  async function toggleFullscreen() {
+    const docEl = document.documentElement;
+    try {
+      if (!getFullscreenElement()) {
+        const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        if (req) {
+          await req.call(docEl);
+          if (screen.orientation && typeof screen.orientation.lock === 'function') {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        } else {
+          el.btnFullscreen.textContent = 'UNSUPPORTED';
+          setTimeout(updateFullscreenButton, 1500);
+        }
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) {
+          await exit.call(document);
+        }
+        if (screen.orientation && typeof screen.orientation.unlock === 'function') {
+          try { screen.orientation.unlock(); } catch {}
+        }
+      }
+    } catch {
+      updateFullscreenButton();
+    }
+  }
+
+  document.addEventListener('fullscreenchange', updateFullscreenButton);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+  el.btnFullscreen.addEventListener('click', toggleFullscreen);
+
   // === MAIN LOOP ===
   let lastTime = performance.now();
   function loop(now) {
@@ -585,7 +622,6 @@
 
     const specs = getSpecs();
 
-    // Realistic thermal inertia (thermalMass = 8.0)
     const ambient = 26.0;
     const thermalMass = 8.0;
     const heatDelta = (specs.watts - (state.temp - ambient) * specs.coolingCoeff) / thermalMass;
@@ -671,5 +707,6 @@
   buildUpgradesUI();
   resizeVRAM();
   updateStaticUI();
+  updateFullscreenButton();
   requestAnimationFrame(loop);
 })();
